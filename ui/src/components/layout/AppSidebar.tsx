@@ -18,8 +18,11 @@ import {
   Megaphone,
   Phone,
   Settings,
+  Shield,
   TrendingUp,
   UserRound,
+  Users,
+  Volume2,
   Workflow,
   Wrench,
 } from "lucide-react";
@@ -152,6 +155,21 @@ const NAV_SECTIONS: SidebarNavSection[] = [
       }
     ],
   },
+  {
+    label: "SUPERADMIN",
+    items: [
+      {
+        title: "Dashboard",
+        url: "/superadmin",
+        icon: Shield,
+      },
+      {
+        title: "Users",
+        url: "/superadmin/users",
+        icon: Users,
+      }
+    ]
+  }
 ];
 
 // Lazy load SelectedTeamSwitcher - we'll pass selectedTeam from our context
@@ -165,8 +183,30 @@ export function AppSidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const { state, isMobile, setOpenMobile } = useSidebar();
-  const { provider, getSelectedTeam, logout, user } = useAuth();
+  const { provider, getSelectedTeam, logout, user, getAccessToken, loading, isAuthenticated } = useAuth();
   const { config } = useAppConfig();
+  
+  const [isSuperadmin, setIsSuperadmin] = React.useState(false);
+  React.useEffect(() => {
+    // Check if the user is a superadmin using the SDK
+    const checkSuperadmin = async () => {
+      if (loading || !isAuthenticated) return;
+      try {
+        const token = await getAccessToken();
+        if (!token) return;
+        const res = await fetch("/api/v1/auth/me", {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const data = await res.json();
+        if (data && data.is_superuser) {
+          setIsSuperadmin(true);
+        }
+      } catch (e) {
+        // Ignore
+      }
+    };
+    checkSuperadmin();
+  }, [getAccessToken, loading, isAuthenticated]);
   const { openHireExpert } = useLeadForms();
   const {
     telnyxMissingWebhookPublicKeyCount,
@@ -380,31 +420,36 @@ export function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent className={cn("notranslate", isCollapsed && "px-0")} translate="no">
-        {NAV_SECTIONS.map((section, index) => (
-          <SidebarGroup
-            key={section.label ?? "overview"}
-            className={index === 0 ? "mt-2" : "mt-6"}
-          >
-            {section.label && (
-              <SidebarGroupLabel
-                className={cn(
-                  "notranslate text-xs font-semibold uppercase tracking-wider text-muted-foreground",
-                  isCollapsed && "hidden"
-                )}
-                translate="no"
-              >
-                {section.label}
-              </SidebarGroupLabel>
-            )}
-            <SidebarMenu>
-              {section.items.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarLink item={item} />
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroup>
-        ))}
+        {NAV_SECTIONS.map((section, index) => {
+          if (section.label === "SUPERADMIN" && !isSuperadmin) {
+            return null;
+          }
+          return (
+            <SidebarGroup
+              key={section.label ?? "overview"}
+              className={index === 0 ? "mt-2" : "mt-6"}
+            >
+              {section.label && (
+                <SidebarGroupLabel
+                  className={cn(
+                    "notranslate text-xs font-semibold uppercase tracking-wider text-muted-foreground",
+                    isCollapsed && "hidden"
+                  )}
+                  translate="no"
+                >
+                  {section.label}
+                </SidebarGroupLabel>
+              )}
+              <SidebarMenu>
+                {section.items.map((item) => (
+                  <SidebarMenuItem key={item.title}>
+                    <SidebarLink item={item} />
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroup>
+          );
+        })}
       </SidebarContent>
 
       <SidebarFooter

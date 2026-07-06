@@ -98,6 +98,10 @@ async def get_user(
                     "auth_provider": "stack",
                 },
             )
+
+        if user_model.is_locked:
+            raise HTTPException(status_code=403, detail="Account is locked")
+
     except Exception as e:
         raise HTTPException(
             status_code=500, detail=f"Error while creating user from database {e}"
@@ -358,6 +362,8 @@ async def _handle_oss_auth(authorization: str | None) -> UserModel:
         payload = decode_jwt_token(token)
         user = await db_client.get_user_by_id(int(payload["sub"]))
         if user:
+            if user.is_locked:
+                raise HTTPException(status_code=403, detail="Account is locked")
             return user
         raise HTTPException(status_code=401, detail="User not found")
     except HTTPException:
@@ -385,6 +391,9 @@ async def _handle_api_key_auth(api_key: str) -> UserModel:
     user = await db_client.get_user_by_id(api_key_model.created_by)
     if not user:
         raise HTTPException(status_code=401, detail="API key owner not found")
+
+    if user.is_locked:
+        raise HTTPException(status_code=403, detail="Account is locked")
 
     # Set the organization context to the API key's organization
     user.selected_organization_id = api_key_model.organization_id

@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 
 from loguru import logger
 from pydantic import ValidationError
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.future import select
 
@@ -219,3 +219,104 @@ class UserClient(BaseDBClient):
             await session.commit()
             await session.refresh(user)
             return user
+
+    async def get_users_for_superadmin(
+        self,
+        limit: int,
+        offset: int,
+        search_query: str | None = None,
+    ) -> tuple[list[dict], int]:
+        """Fetch paginated users with optional search."""
+        async with self.async_session() as session:
+            query = select(UserModel)
+            
+            if search_query:
+                search_term = f"%{search_query}%"
+                query = query.where(
+                    or_(
+                        UserModel.email.ilike(search_term),
+                        UserModel.provider_id.ilike(search_term)
+                    )
+                )
+
+            # Count total
+            count_query = select(func.count()).select_from(query.subquery())
+            total_result = await session.execute(count_query)
+            total_count = total_result.scalar() or 0
+
+            # Get paginated data
+            query = query.order_by(UserModel.created_at.desc()).limit(limit).offset(offset)
+            result = await session.execute(query)
+            users = result.scalars().all()
+
+            user_dicts = [
+                {
+                    "id": u.id,
+                    "provider_id": u.provider_id,
+                    "email": u.email,
+                    "is_locked": u.is_locked,
+                    "created_at": u.created_at,
+                }
+                for u in users
+            ]
+            
+            return user_dicts, total_count
+
+    async def update_user_lock_status(self, user_id: int, is_locked: bool) -> None:
+        """Lock or unlock a user."""
+        async with self.async_session() as session:
+            from sqlalchemy import update
+            stmt = (
+                update(UserModel)
+                .where(UserModel.id == user_id)
+                .values(is_locked=is_locked)
+            )
+            result = await session.execute(stmt)
+            if result.rowcount == 0:
+                raise ValueError(f"User with ID {user_id} not found")
+            await session.commit()
+
+    async def ensure_default_superadmin(self) -> None:
+        """Create a default superadmin if no superadmins exist."""
+        async with self.async_session() as session:
+            try:
+                # Check if any superuser exists
+                query = select(func.count()).select_from(UserModel).where(UserModel.is_superuser == True)
+                result = await session.execute(query)
+                count = result.scalar() or 0
+                
+                if count == 0:
+                    from api.utils.auth import hash_password
+                    from api.constants import DEFAULT_SUPERADMIN_EMAIL, DEFAULT_SUPERADMIN_PASSWORD
+                    
+                    email = DEFAULT_SUPERADMIN_EMAIL
+                    password = DEFAULT_SUPERADMIN_PASSWORD
+                    hashed = hash_password(password)
+                    
+                    # Check if the email is already in use
+                    existing_user = await self.get_user_by_email(email)
+                    if not existing_user:
+                        user = UserModel(
+                            provider_id=f"oss_{int(datetime.now(timezone.utc).timestamp())}_{uuid.uuid4()}",
+                            email=email,
+                            password_hash=hashed,
+                            is_superuser=True,
+                        )
+                        session.add(user)
+                        await session.commit()
+                        logger.info(f"Created default superadmin account: {email}")
+                    else:
+                        # Upgrade existing user
+                        from sqlalchemy import update
+                        stmt = (
+                            update(UserModel)
+                            .where(UserModel.id == existing_user.id)
+                            .values(is_superuser=True)
+                        )
+                        await session.execute(stmt)
+                        await session.commit()
+                        logger.info(f"Upgraded existing {email} to superadmin")
+            except Exception as e:
+                logger.error(f"Failed to ensure default superadmin: {e}")
+                # Don't crash the app if DB schema is not ready yet
+

@@ -68,6 +68,7 @@ class UserModel(Base):
         back_populates="users",
     )
     is_superuser = Column(Boolean, default=False)
+    is_locked = Column(Boolean, default=False, nullable=False, server_default=text("false"))
     email = Column(String, nullable=True)
     password_hash = Column(String, nullable=True)
 

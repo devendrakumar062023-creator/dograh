@@ -1,0 +1,263 @@
+"use client";
+
+import { AlertCircle, ChevronLeft, ChevronRight, Lock, Unlock, CreditCard } from "lucide-react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { useAuth } from "@/lib/auth";
+
+export default function SuperadminUsersPage() {
+    const [users, setUsers] = useState<any[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [search, setSearch] = useState("");
+    const [page, setPage] = useState(1);
+    const [totalPages, setTotalPages] = useState(1);
+    const [totalCount, setTotalCount] = useState(0);
+    const { getAccessToken } = useAuth();
+    
+    const [billingModalOpen, setBillingModalOpen] = useState(false);
+    const [selectedUser, setSelectedUser] = useState<any>(null);
+    const [billingLoading, setBillingLoading] = useState(false);
+    const [billingData, setBillingData] = useState<any>(null);
+
+    const fetchUsers = async () => {
+        setLoading(true);
+        try {
+            const token = await getAccessToken();
+            const url = new URL("/api/v1/superuser/users", window.location.origin);
+            url.searchParams.set("page", page.toString());
+            url.searchParams.set("limit", "50");
+            if (search) {
+                url.searchParams.set("search", search);
+            }
+            
+            const response = await fetch(url.toString(), {
+                headers: {
+                    "Authorization": `Bearer ${token}`
+                }
+            });
+            if (!response.ok) throw new Error("Failed to fetch users");
+            
+            const data = await response.json();
+            setUsers(data.users);
+            setTotalPages(data.total_pages);
+            setTotalCount(data.total_count);
+        } catch (err) {
+            console.error(err);
+            toast.error("Failed to load users");
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        fetchUsers();
+    }, [page, search]);
+
+    const toggleLock = async (userId: number, isLocked: boolean) => {
+        try {
+            const token = await getAccessToken();
+            const action = isLocked ? "unlock" : "lock";
+            const response = await fetch(`/api/v1/superuser/users/${userId}/${action}`, {
+                method: "PATCH",
+                headers: {
+                    "Authorization": `Bearer ${token}`
+                }
+            });
+            
+            if (!response.ok) {
+                const err = await response.json();
+                throw new Error(err.detail || `Failed to ${action} user`);
+            }
+            
+            toast.success(`User successfully ${action}ed`);
+            fetchUsers();
+        } catch (err: any) {
+            toast.error(err.message);
+        }
+    };
+    
+    const openBilling = async (user: any) => {
+        setSelectedUser(user);
+        setBillingModalOpen(true);
+        setBillingLoading(true);
+        setBillingData(null);
+        
+        try {
+            const token = await getAccessToken();
+            const response = await fetch(`/api/v1/superuser/users/${user.id}/billing`, {
+                headers: {
+                    "Authorization": `Bearer ${token}`
+                }
+            });
+            if (!response.ok) throw new Error("Failed to load billing");
+            const data = await response.json();
+            setBillingData(data);
+        } catch (err) {
+            console.error(err);
+            toast.error("Failed to load billing details");
+            setBillingModalOpen(false);
+        } finally {
+            setBillingLoading(false);
+        }
+    };
+
+    return (
+        <div className="container mx-auto p-6 space-y-6">
+            <div className="flex justify-between items-center">
+                <h1 className="text-3xl font-bold">User Management</h1>
+                <div className="flex items-center gap-2">
+                    <Input 
+                        placeholder="Search by email or provider ID" 
+                        value={search}
+                        onChange={(e) => {
+                            setSearch(e.target.value);
+                            setPage(1);
+                        }}
+                        className="w-64"
+                    />
+                </div>
+            </div>
+
+            <div className="bg-card border rounded-lg overflow-x-auto shadow-sm">
+                <Table>
+                    <TableHeader>
+                        <TableRow className="bg-muted/50">
+                            <TableHead>ID</TableHead>
+                            <TableHead>Email</TableHead>
+                            <TableHead>Provider ID</TableHead>
+                            <TableHead>Status</TableHead>
+                            <TableHead>Created At</TableHead>
+                            <TableHead className="text-right">Actions</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {loading ? (
+                            <TableRow>
+                                <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                                    Loading...
+                                </TableCell>
+                            </TableRow>
+                        ) : users.length === 0 ? (
+                            <TableRow>
+                                <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                                    No users found
+                                </TableCell>
+                            </TableRow>
+                        ) : (
+                            users.map((u) => (
+                                <TableRow key={u.id}>
+                                    <TableCell className="font-medium">{u.id}</TableCell>
+                                    <TableCell>{u.email || "-"}</TableCell>
+                                    <TableCell className="font-mono text-xs">{u.provider_id}</TableCell>
+                                    <TableCell>
+                                        {u.is_locked ? (
+                                            <Badge variant="destructive">Locked</Badge>
+                                        ) : (
+                                            <Badge className="bg-green-500">Active</Badge>
+                                        )}
+                                    </TableCell>
+                                    <TableCell>{new Date(u.created_at).toLocaleString()}</TableCell>
+                                    <TableCell className="text-right space-x-2">
+                                        <Button variant="outline" size="sm" onClick={() => openBilling(u)}>
+                                            <CreditCard className="h-4 w-4 mr-1" />
+                                            Billing
+                                        </Button>
+                                        <Button 
+                                            variant={u.is_locked ? "default" : "destructive"} 
+                                            size="sm"
+                                            onClick={() => toggleLock(u.id, u.is_locked)}
+                                        >
+                                            {u.is_locked ? (
+                                                <><Unlock className="h-4 w-4 mr-1" /> Unlock</>
+                                            ) : (
+                                                <><Lock className="h-4 w-4 mr-1" /> Lock</>
+                                            )}
+                                        </Button>
+                                    </TableCell>
+                                </TableRow>
+                            ))
+                        )}
+                    </TableBody>
+                </Table>
+            </div>
+            
+            {totalPages > 1 && (
+                <div className="flex justify-between items-center">
+                    <p className="text-sm text-muted-foreground">
+                        Page {page} of {totalPages} ({totalCount} total)
+                    </p>
+                    <div className="flex gap-2">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={page <= 1 || loading}
+                            onClick={() => setPage(page - 1)}
+                        >
+                            <ChevronLeft className="h-4 w-4" />
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={page >= totalPages || loading}
+                            onClick={() => setPage(page + 1)}
+                        >
+                            <ChevronRight className="h-4 w-4" />
+                        </Button>
+                    </div>
+                </div>
+            )}
+            
+            <Dialog open={billingModalOpen} onOpenChange={setBillingModalOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Billing Details</DialogTitle>
+                        <DialogDescription>
+                            Usage for {selectedUser?.email || selectedUser?.provider_id}
+                        </DialogDescription>
+                    </DialogHeader>
+                    {billingLoading ? (
+                        <p className="text-center py-4">Loading billing details...</p>
+                    ) : billingData ? (
+                        <div className="space-y-4">
+                            <div className="flex justify-between border-b pb-2">
+                                <span className="font-semibold">Remaining Credits:</span>
+                                <span>{billingData.remaining_credits.toLocaleString()}</span>
+                            </div>
+                            <div className="flex justify-between border-b pb-2">
+                                <span className="font-semibold">Credits Used:</span>
+                                <span>{billingData.total_credits_used.toLocaleString()}</span>
+                            </div>
+                            <div className="flex justify-between border-b pb-2">
+                                <span className="font-semibold">Total Quota:</span>
+                                <span>{billingData.total_quota.toLocaleString()}</span>
+                            </div>
+                            <p className="text-xs text-muted-foreground mt-2">
+                                1 credit = 1 cent. Billing usage is fetched from MPS.
+                            </p>
+                        </div>
+                    ) : (
+                        <p className="text-center py-4 text-red-500">Failed to load billing</p>
+                    )}
+                </DialogContent>
+            </Dialog>
+        </div>
+    );
+}

@@ -56,6 +56,22 @@ class SuperuserWorkflowRunsListResponse(BaseModel):
     total_pages: int
 
 
+class SuperuserUserResponse(BaseModel):
+    id: int
+    provider_id: str
+    email: Optional[str]
+    is_locked: bool
+    created_at: datetime
+
+
+class SuperuserUsersListResponse(BaseModel):
+    users: List[SuperuserUserResponse]
+    total_count: int
+    page: int
+    limit: int
+    total_pages: int
+
+
 @router.post("/impersonate")
 async def impersonate(
     request: ImpersonateRequest, user: UserModel = Depends(get_superuser)
@@ -149,3 +165,78 @@ async def get_workflow_runs(
         limit=limit,
         total_pages=total_pages,
     )
+
+
+@router.get("/users")
+async def get_users(
+    page: int = Query(1, ge=1, description="Page number (starts from 1)"),
+    limit: int = Query(50, ge=1, le=100, description="Number of items per page"),
+    search: Optional[str] = Query(None, description="Search by email or provider ID"),
+    user: UserModel = Depends(get_superuser),
+) -> SuperuserUsersListResponse:
+    """Get paginated list of all users."""
+    offset = (page - 1) * limit
+    users, total_count = await db_client.get_users_for_superadmin(
+        limit=limit, offset=offset, search_query=search
+    )
+    total_pages = (total_count + limit - 1) // limit
+
+    return SuperuserUsersListResponse(
+        users=[SuperuserUserResponse(**u) for u in users],
+        total_count=total_count,
+        page=page,
+        limit=limit,
+        total_pages=total_pages,
+    )
+
+
+@router.patch("/users/{user_id}/lock")
+async def lock_user(
+    user_id: int, user: UserModel = Depends(get_superuser)
+) -> dict:
+    """Lock a user account."""
+    if user.id == user_id:
+        raise HTTPException(status_code=400, detail="Cannot lock your own account")
+    
+    await db_client.update_user_lock_status(user_id, True)
+    return {"status": "success", "message": f"User {user_id} locked"}
+
+
+@router.patch("/users/{user_id}/unlock")
+async def unlock_user(
+    user_id: int, user: UserModel = Depends(get_superuser)
+) -> dict:
+    """Unlock a user account."""
+    await db_client.update_user_lock_status(user_id, False)
+    return {"status": "success", "message": f"User {user_id} unlocked"}
+
+
+@router.get("/users/{user_id}/billing")
+async def get_user_billing(
+    user_id: int, user: UserModel = Depends(get_superuser)
+) -> dict:
+    """Get billing usage for a user."""
+    target_user = await db_client.get_user_by_id(user_id)
+    if not target_user:
+        raise HTTPException(status_code=404, detail="User not found")
+        
+    from api.constants import DEPLOYMENT_MODE
+    from api.services.mps_service_key_client import mps_service_key_client
+    
+    if DEPLOYMENT_MODE == "oss":
+        usage = await mps_service_key_client.get_usage_by_created_by(target_user.provider_id)
+    else:
+        if not target_user.selected_organization_id:
+            return {"total_credits_used": 0.0, "remaining_credits": 0.0, "total_quota": 0.0}
+        usage = await mps_service_key_client.get_usage_by_organization(
+            target_user.selected_organization_id
+        )
+        
+    total_used = float(usage.get("total_credits_used", 0.0))
+    total_remaining = float(usage.get("remaining_credits", 0.0))
+    
+    return {
+        "total_credits_used": total_used,
+        "remaining_credits": total_remaining,
+        "total_quota": total_used + total_remaining,
+    }

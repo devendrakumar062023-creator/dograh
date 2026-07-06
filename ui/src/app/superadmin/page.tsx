@@ -125,6 +125,30 @@ export default function SuperadminPage() {
                                 </div>
                             </CardContent>
                         </Card>
+
+                        {/* User Management Card */}
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>User Management</CardTitle>
+                                <CardDescription>
+                                    View users, their billing, and manage access
+                                </CardDescription>
+                            </CardHeader>
+                            <CardContent>
+                                <div className="space-y-4">
+                                    <p className="text-sm text-muted-foreground">
+                                        Access the list of all users, view their credits, and lock or unlock accounts.
+                                    </p>
+                                    <Link href="/superadmin/users">
+                                        <Button className="w-full">
+                                            <List className="mr-2 h-4 w-4" />
+                                            Manage Users
+                                            <ArrowRight className="ml-2 h-4 w-4" />
+                                        </Button>
+                                    </Link>
+                                </div>
+                            </CardContent>
+                        </Card>
                 </div>
             </main>
         </>
