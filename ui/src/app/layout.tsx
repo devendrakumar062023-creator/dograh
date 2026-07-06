@@ -4,7 +4,6 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Suspense } from "react";
 
-import ChatwootWidget from "@/components/ChatwootWidget";
 import AppLayout from "@/components/layout/AppLayout";
 import PostHogIdentify from "@/components/PostHogIdentify";
 import { SentryErrorBoundary } from "@/components/SentryErrorBoundary";
@@ -28,8 +27,10 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+import { BRAND } from "@/constants/brand";
+
 export const metadata: Metadata = {
-  title: "Dograh",
+  title: BRAND.name,
   description: "Open Source Voice Assistant Workflow Builder",
 };
 
@@ -78,7 +79,6 @@ export default function RootLayout({
                           {children}
                         </AppLayout>
                         <Toaster />
-                        <ChatwootWidget />
                       </OnboardingProvider>
                     </TelephonyConfigWarningsProvider>
                   </OrgConfigProvider>

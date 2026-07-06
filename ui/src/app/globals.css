@@ -192,17 +192,9 @@
   }
 
   /* Matte app background — flat charcoal (dark) / soft paper (light), NO
-     gradients, with one subtle graphic in BOTH themes: the giant faded
-     "dograh" wordmark (--brand-imprint, defined in :root/.dark) pinned to
-     the bottom of the viewport, echoing the dograh.com footer. */
-  /* NOTE: background-attachment: fixed positions in VIEWPORT space but only
-     paints inside .app-surface, which starts right of the ~270px sidebar —
-     the +135px x-shift recentres the wordmark on the VISIBLE canvas. */
+     gradients. */
   .app-surface {
     background-color: oklch(0.984 0.001 80);
-    background-image: var(--brand-imprint);
-    background-size: min(68vw, 980px) auto;
-    background-position: calc(50% + 135px) calc(100% - 24px);
     background-repeat: no-repeat;
     background-attachment: fixed;
   }
@@ -218,10 +210,8 @@
 
   /* Giant faded "dograh" imprint for the auth pages (applied to the AuthShell
      form column, shared by Stack + OSS login/signup). Same --brand-imprint as
-     .app-surface; element-relative here (no fixed attachment), so it centers
-     and scales to whatever element carries the class. */
+     the main app layout, but positioned differently. */
   .auth-imprint {
-    background-image: var(--brand-imprint);
     background-size: min(86%, 920px) auto;
     background-position: center calc(100% - 32px);
     background-repeat: no-repeat;
