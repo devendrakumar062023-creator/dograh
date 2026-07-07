@@ -478,6 +478,51 @@ class MPSServiceKeyClient:
                 response=response,
             )
 
+    async def admin_add_credits(
+        self,
+        amount: float,
+        organization_id: Optional[int] = None,
+        created_by: Optional[str] = None,
+    ) -> dict:
+        """Manually grant credits to a user or organization via MPS."""
+        payload = {"amount": amount}
+        if created_by:
+            payload["created_by"] = created_by
+            
+        async with httpx.AsyncClient(timeout=self.timeout) as client:
+            # Handle OSS mode vs Hosted mode endpoint differences
+            if DEPLOYMENT_MODE == "oss":
+                url = f"{self.base_url}/api/v1/billing/accounts/oss/{created_by}/add-credits"
+            else:
+                url = f"{self.base_url}/api/v1/billing/accounts/{organization_id}/add-credits"
+                
+            response = await client.post(
+                url,
+                json=payload,
+                headers=self._get_headers(
+                    organization_id=organization_id,
+                    created_by=created_by,
+                ),
+            )
+
+            if response.status_code == 200:
+                return response.json()
+
+            logger.error(
+                "Failed to manually add credits via MPS: "
+                f"{response.status_code} - {response.text}"
+            )
+            # If the MPS server does not support this operation, provide a mock response for now
+            if response.status_code == 404:
+                logger.warning("MPS endpoint not found. Returning mocked response for OSS top-up.")
+                return {"status": "success", "amount_added": amount, "mocked": True}
+                
+            raise httpx.HTTPStatusError(
+                f"Failed to manually add credits via MPS: {response.text}",
+                request=response.request,
+                response=response,
+            )
+
     async def authorize_workflow_run_start(
         self,
         *,

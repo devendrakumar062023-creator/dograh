@@ -30,17 +30,21 @@ export default function SuperadminUsersPage() {
     const [page, setPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
     const [totalCount, setTotalCount] = useState(0);
-    const { getAccessToken } = useAuth();
+    const { getAccessToken, loading: authLoading, isAuthenticated } = useAuth();
     
     const [billingModalOpen, setBillingModalOpen] = useState(false);
     const [selectedUser, setSelectedUser] = useState<any>(null);
     const [billingLoading, setBillingLoading] = useState(false);
     const [billingData, setBillingData] = useState<any>(null);
+    const [topupAmount, setTopupAmount] = useState<number | "">("");
+    const [isToppingUp, setIsToppingUp] = useState(false);
 
     const fetchUsers = async () => {
+        if (authLoading || !isAuthenticated) return;
         setLoading(true);
         try {
             const token = await getAccessToken();
+            if (!token) return;
             const url = new URL("/api/v1/superuser/users", window.location.origin);
             url.searchParams.set("page", page.toString());
             url.searchParams.set("limit", "50");
@@ -69,7 +73,7 @@ export default function SuperadminUsersPage() {
 
     useEffect(() => {
         fetchUsers();
-    }, [page, search]);
+    }, [page, search, authLoading, isAuthenticated]);
 
     const toggleLock = async (userId: number, isLocked: boolean) => {
         try {
@@ -116,6 +120,34 @@ export default function SuperadminUsersPage() {
             setBillingModalOpen(false);
         } finally {
             setBillingLoading(false);
+        }
+    };
+    
+    const handleTopup = async () => {
+        if (!selectedUser || !topupAmount || topupAmount <= 0) return;
+        setIsToppingUp(true);
+        try {
+            const token = await getAccessToken();
+            const response = await fetch(`/api/v1/superuser/users/${selectedUser.id}/billing/topup`, {
+                method: "PATCH",
+                headers: {
+                    "Authorization": `Bearer ${token}`,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ amount: Number(topupAmount) })
+            });
+            if (!response.ok) {
+                const err = await response.json();
+                throw new Error(err.detail || "Failed to top up user");
+            }
+            toast.success("Successfully added credits");
+            setTopupAmount("");
+            // Refresh billing data
+            await openBilling(selectedUser);
+        } catch (err: any) {
+            toast.error(err.message);
+        } finally {
+            setIsToppingUp(false);
         }
     };
 
@@ -236,22 +268,44 @@ export default function SuperadminUsersPage() {
                     {billingLoading ? (
                         <p className="text-center py-4">Loading billing details...</p>
                     ) : billingData ? (
-                        <div className="space-y-4">
-                            <div className="flex justify-between border-b pb-2">
-                                <span className="font-semibold">Remaining Credits:</span>
-                                <span>{billingData.remaining_credits.toLocaleString()}</span>
+                        <div className="space-y-6">
+                            <div className="space-y-4">
+                                <h3 className="font-medium text-sm text-muted-foreground uppercase tracking-wider">Current Usage</h3>
+                                <div className="flex justify-between border-b pb-2">
+                                    <span className="font-semibold">Remaining Credits:</span>
+                                    <span>{billingData.remaining_credits.toLocaleString()}</span>
+                                </div>
+                                <div className="flex justify-between border-b pb-2">
+                                    <span className="font-semibold">Credits Used:</span>
+                                    <span>{billingData.total_credits_used.toLocaleString()}</span>
+                                </div>
+                                <div className="flex justify-between border-b pb-2">
+                                    <span className="font-semibold">Total Quota:</span>
+                                    <span>{billingData.total_quota.toLocaleString()}</span>
+                                </div>
+                                <p className="text-xs text-muted-foreground mt-2">
+                                    1 credit = 1 cent. Billing usage is fetched from MPS.
+                                </p>
                             </div>
-                            <div className="flex justify-between border-b pb-2">
-                                <span className="font-semibold">Credits Used:</span>
-                                <span>{billingData.total_credits_used.toLocaleString()}</span>
+                            
+                            <div className="space-y-4 pt-4 border-t">
+                                <h3 className="font-medium text-sm text-muted-foreground uppercase tracking-wider">Manual Top-Up</h3>
+                                <div className="flex items-center space-x-2">
+                                    <Input
+                                        type="number"
+                                        placeholder="Amount (e.g. 5000)"
+                                        value={topupAmount}
+                                        onChange={(e) => setTopupAmount(e.target.value ? Number(e.target.value) : "")}
+                                        disabled={isToppingUp}
+                                    />
+                                    <Button 
+                                        onClick={handleTopup} 
+                                        disabled={isToppingUp || !topupAmount || topupAmount <= 0}
+                                    >
+                                        {isToppingUp ? "Granting..." : "Grant Credits"}
+                                    </Button>
+                                </div>
                             </div>
-                            <div className="flex justify-between border-b pb-2">
-                                <span className="font-semibold">Total Quota:</span>
-                                <span>{billingData.total_quota.toLocaleString()}</span>
-                            </div>
-                            <p className="text-xs text-muted-foreground mt-2">
-                                1 credit = 1 cent. Billing usage is fetched from MPS.
-                            </p>
                         </div>
                     ) : (
                         <p className="text-center py-4 text-red-500">Failed to load billing</p>

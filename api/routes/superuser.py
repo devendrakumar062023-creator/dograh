@@ -72,6 +72,10 @@ class SuperuserUsersListResponse(BaseModel):
     total_pages: int
 
 
+class TopUpRequest(BaseModel):
+    amount: float
+
+
 @router.post("/impersonate")
 async def impersonate(
     request: ImpersonateRequest, user: UserModel = Depends(get_superuser)
@@ -240,3 +244,32 @@ async def get_user_billing(
         "remaining_credits": total_remaining,
         "total_quota": total_used + total_remaining,
     }
+
+
+@router.patch("/users/{user_id}/billing/topup")
+async def topup_user_billing(
+    user_id: int, request: TopUpRequest, user: UserModel = Depends(get_superuser)
+) -> dict:
+    """Manually top-up a user's billing credits."""
+    if request.amount <= 0:
+        raise HTTPException(status_code=400, detail="Amount must be positive")
+        
+    target_user = await db_client.get_user_by_id(user_id)
+    if not target_user:
+        raise HTTPException(status_code=404, detail="User not found")
+        
+    from api.constants import DEPLOYMENT_MODE
+    from api.services.mps_service_key_client import mps_service_key_client
+    
+    if DEPLOYMENT_MODE == "oss":
+        return await mps_service_key_client.admin_add_credits(
+            amount=request.amount,
+            created_by=target_user.provider_id
+        )
+    else:
+        if not target_user.selected_organization_id:
+            raise HTTPException(status_code=400, detail="User has no organization")
+        return await mps_service_key_client.admin_add_credits(
+            amount=request.amount,
+            organization_id=target_user.selected_organization_id
+        )

@@ -105,6 +105,9 @@ async def login(request: LoginRequest):
     if not user or not user.password_hash:
         raise HTTPException(status_code=401, detail="Invalid email or password")
 
+    if user.is_locked:
+        raise HTTPException(status_code=403, detail="Account is locked. Please contact support.")
+
     # Verify password
     if not verify_password(request.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Invalid email or password")
