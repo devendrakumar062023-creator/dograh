@@ -152,6 +152,11 @@ class OrganizationModel(Base):
 
     price_per_second_usd = Column(Float, nullable=True)
 
+    # Custom Platform charges and plan
+    platform_charge_per_call_credits = Column(Float, nullable=False, default=0.0)
+    plan_expiry_date = Column(DateTime(timezone=True), nullable=True)
+    plan_renew_date = Column(DateTime(timezone=True), nullable=True)
+
     # Relationships
     users = relationship(
         "UserModel",

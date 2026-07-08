@@ -38,6 +38,14 @@ export default function SuperadminUsersPage() {
     const [billingData, setBillingData] = useState<any>(null);
     const [topupAmount, setTopupAmount] = useState<number | "">("");
     const [isToppingUp, setIsToppingUp] = useState(false);
+    
+    // New states for platform charge and dates
+    const [platformCharge, setPlatformCharge] = useState<number | "">("");
+    const [isSavingPlatformCharge, setIsSavingPlatformCharge] = useState(false);
+    
+    const [planExpiryDate, setPlanExpiryDate] = useState<string>("");
+    const [planRenewDate, setPlanRenewDate] = useState<string>("");
+    const [isSavingDates, setIsSavingDates] = useState(false);
 
     const fetchUsers = async () => {
         if (authLoading || !isAuthenticated) return;
@@ -114,6 +122,20 @@ export default function SuperadminUsersPage() {
             if (!response.ok) throw new Error("Failed to load billing");
             const data = await response.json();
             setBillingData(data);
+            
+            // Populate fields
+            setPlatformCharge(data.platform_charge_per_call_credits || 0);
+            if (data.plan_expiry_date) {
+                setPlanExpiryDate(data.plan_expiry_date.split('T')[0]);
+            } else {
+                setPlanExpiryDate("");
+            }
+            if (data.plan_renew_date) {
+                setPlanRenewDate(data.plan_renew_date.split('T')[0]);
+            } else {
+                setPlanRenewDate("");
+            }
+            
         } catch (err) {
             console.error(err);
             toast.error("Failed to load billing details");
@@ -148,6 +170,55 @@ export default function SuperadminUsersPage() {
             toast.error(err.message);
         } finally {
             setIsToppingUp(false);
+        }
+    };
+    
+    const handleSavePlatformCharge = async () => {
+        if (!selectedUser || platformCharge === "") return;
+        setIsSavingPlatformCharge(true);
+        try {
+            const token = await getAccessToken();
+            const response = await fetch(`/api/v1/superuser/users/${selectedUser.id}/billing/platform-charge`, {
+                method: "PATCH",
+                headers: {
+                    "Authorization": `Bearer ${token}`,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ amount: Number(platformCharge) })
+            });
+            if (!response.ok) throw new Error("Failed to update platform charge");
+            toast.success("Platform charge updated successfully");
+            await openBilling(selectedUser);
+        } catch (err: any) {
+            toast.error(err.message);
+        } finally {
+            setIsSavingPlatformCharge(false);
+        }
+    };
+
+    const handleSavePlanDates = async () => {
+        if (!selectedUser) return;
+        setIsSavingDates(true);
+        try {
+            const token = await getAccessToken();
+            const response = await fetch(`/api/v1/superuser/users/${selectedUser.id}/billing/plan-dates`, {
+                method: "PATCH",
+                headers: {
+                    "Authorization": `Bearer ${token}`,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ 
+                    plan_expiry_date: planExpiryDate ? new Date(planExpiryDate).toISOString() : null,
+                    plan_renew_date: planRenewDate ? new Date(planRenewDate).toISOString() : null,
+                })
+            });
+            if (!response.ok) throw new Error("Failed to update plan dates");
+            toast.success("Plan dates updated successfully");
+            await openBilling(selectedUser);
+        } catch (err: any) {
+            toast.error(err.message);
+        } finally {
+            setIsSavingDates(false);
         }
     };
 
@@ -303,6 +374,63 @@ export default function SuperadminUsersPage() {
                                         disabled={isToppingUp || !topupAmount || topupAmount <= 0}
                                     >
                                         {isToppingUp ? "Granting..." : "Grant Credits"}
+                                    </Button>
+                                </div>
+                            </div>
+
+                            <div className="space-y-4 pt-4 border-t">
+                                <h3 className="font-medium text-sm text-muted-foreground uppercase tracking-wider">Platform & Plan Settings</h3>
+                                
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium">Platform Charge (Per Minute)</label>
+                                    <div className="flex items-center space-x-2">
+                                        <Input
+                                            type="number"
+                                            placeholder="Credits per minute"
+                                            value={platformCharge}
+                                            onChange={(e) => setPlatformCharge(e.target.value ? Number(e.target.value) : "")}
+                                            disabled={isSavingPlatformCharge}
+                                        />
+                                        <Button 
+                                            variant="secondary"
+                                            onClick={handleSavePlatformCharge} 
+                                            disabled={isSavingPlatformCharge || platformCharge === ""}
+                                        >
+                                            {isSavingPlatformCharge ? "Saving..." : "Save Charge"}
+                                        </Button>
+                                    </div>
+                                    <p className="text-xs text-muted-foreground">Credits to automatically deduct per minute of call duration.</p>
+                                </div>
+
+                                <div className="space-y-2 mt-4">
+                                    <label className="text-sm font-medium">Plan Dates</label>
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div className="space-y-1">
+                                            <span className="text-xs text-muted-foreground">Expiry Date</span>
+                                            <Input
+                                                type="date"
+                                                value={planExpiryDate}
+                                                onChange={(e) => setPlanExpiryDate(e.target.value)}
+                                                disabled={isSavingDates}
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <span className="text-xs text-muted-foreground">Renewal Date</span>
+                                            <Input
+                                                type="date"
+                                                value={planRenewDate}
+                                                onChange={(e) => setPlanRenewDate(e.target.value)}
+                                                disabled={isSavingDates}
+                                            />
+                                        </div>
+                                    </div>
+                                    <Button 
+                                        className="w-full mt-2"
+                                        variant="secondary"
+                                        onClick={handleSavePlanDates} 
+                                        disabled={isSavingDates}
+                                    >
+                                        {isSavingDates ? "Saving Dates..." : "Save Dates"}
                                     </Button>
                                 </div>
                             </div>

@@ -76,6 +76,15 @@ class TopUpRequest(BaseModel):
     amount: float
 
 
+class UpdatePlatformChargeRequest(BaseModel):
+    amount: float
+
+
+class UpdatePlanDatesRequest(BaseModel):
+    plan_expiry_date: Optional[datetime] = None
+    plan_renew_date: Optional[datetime] = None
+
+
 @router.post("/impersonate")
 async def impersonate(
     request: ImpersonateRequest, user: UserModel = Depends(get_superuser)
@@ -239,10 +248,21 @@ async def get_user_billing(
     total_used = float(usage.get("total_credits_used", 0.0))
     total_remaining = float(usage.get("remaining_credits", 0.0))
     
+    org_data = {}
+    if target_user.selected_organization_id:
+        org = await db_client.get_organization_by_id(target_user.selected_organization_id)
+        if org:
+            org_data = {
+                "platform_charge_per_call_credits": org.platform_charge_per_call_credits,
+                "plan_expiry_date": org.plan_expiry_date.isoformat() if org.plan_expiry_date else None,
+                "plan_renew_date": org.plan_renew_date.isoformat() if org.plan_renew_date else None,
+            }
+    
     return {
         "total_credits_used": total_used,
         "remaining_credits": total_remaining,
         "total_quota": total_used + total_remaining,
+        **org_data
     }
 
 
@@ -273,3 +293,48 @@ async def topup_user_billing(
             amount=request.amount,
             organization_id=target_user.selected_organization_id
         )
+
+
+@router.patch("/users/{user_id}/billing/platform-charge")
+async def update_platform_charge(
+    user_id: int, request: UpdatePlatformChargeRequest, user: UserModel = Depends(get_superuser)
+) -> dict:
+    """Update platform charge per call for a user's organization."""
+    target_user = await db_client.get_user_by_id(user_id)
+    if not target_user or not target_user.selected_organization_id:
+        raise HTTPException(status_code=404, detail="User or organization not found")
+        
+    org = await db_client.get_organization_by_id(target_user.selected_organization_id)
+    if not org:
+        raise HTTPException(status_code=404, detail="Organization not found")
+        
+    from api.db.database import async_session_maker
+    async with async_session_maker() as session:
+        session.add(org)
+        org.platform_charge_per_call_credits = request.amount
+        await session.commit()
+        
+    return {"status": "success"}
+
+
+@router.patch("/users/{user_id}/billing/plan-dates")
+async def update_plan_dates(
+    user_id: int, request: UpdatePlanDatesRequest, user: UserModel = Depends(get_superuser)
+) -> dict:
+    """Update plan expiry and renewal dates for a user's organization."""
+    target_user = await db_client.get_user_by_id(user_id)
+    if not target_user or not target_user.selected_organization_id:
+        raise HTTPException(status_code=404, detail="User or organization not found")
+        
+    org = await db_client.get_organization_by_id(target_user.selected_organization_id)
+    if not org:
+        raise HTTPException(status_code=404, detail="Organization not found")
+        
+    from api.db.database import async_session_maker
+    async with async_session_maker() as session:
+        session.add(org)
+        org.plan_expiry_date = request.plan_expiry_date
+        org.plan_renew_date = request.plan_renew_date
+        await session.commit()
+        
+    return {"status": "success"}

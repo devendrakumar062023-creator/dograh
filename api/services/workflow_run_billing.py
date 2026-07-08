@@ -48,9 +48,6 @@ def _is_usage_not_ready_error(exc: Exception) -> bool:
 
 async def report_workflow_run_platform_usage(workflow_run) -> None:
     """Report hosted platform usage for a completed workflow run to MPS."""
-    if DEPLOYMENT_MODE == "oss":
-        return
-
     if not getattr(workflow_run, "is_completed", False):
         logger.warning(
             "Workflow run is not completed in report_workflow_run_platform_usage"
@@ -63,6 +60,37 @@ async def report_workflow_run_platform_usage(workflow_run) -> None:
             "Skipping platform usage report for workflow run {}: no organization_id",
             workflow_run.id,
         )
+        return
+
+    # Handle custom platform charges
+    try:
+        organization = await db_client.get_organization_by_id(organization_id)
+        if organization and organization.platform_charge_per_call_credits > 0:
+            import math
+            call_duration_secs = _duration_seconds_from_usage_info(workflow_run) or 0
+            minutes = math.ceil(call_duration_secs / 60.0) if call_duration_secs > 0 else 1
+            total_charge = organization.platform_charge_per_call_credits * minutes
+
+            if total_charge > 0:
+                creator_provider_id = None
+                if DEPLOYMENT_MODE == "oss":
+                    # Need the creator's provider ID for OSS mode
+                    workflow = await db_client.get_workflow_by_id(workflow_run.workflow_id)
+                    user = await db_client.get_user_by_id(workflow.user_id) if workflow else None
+                    if user:
+                        creator_provider_id = user.provider_id
+                        
+                await mps_service_key_client.admin_deduct_credits(
+                    amount=total_charge,
+                    organization_id=organization_id if DEPLOYMENT_MODE != "oss" else None,
+                    created_by=creator_provider_id,
+                    description=f"Platform markup for call {workflow_run.id} ({minutes} mins)"
+                )
+                logger.info("Deducted platform markup of {} for run {} ({} mins)", total_charge, workflow_run.id, minutes)
+    except Exception as e:
+        logger.error("Failed to deduct platform charge for run {}: {}", workflow_run.id, e)
+
+    if DEPLOYMENT_MODE == "oss":
         return
 
     correlation_id = get_mps_correlation_id(
