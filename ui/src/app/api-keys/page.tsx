@@ -20,9 +20,10 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useAppConfig } from '@/context/AppConfigContext';
-import { useAuth } from '@/lib/auth';
+import { useAppConfig } from "@/context/AppConfigContext";
+import { BRAND } from "@/constants/brand";
 import logger from '@/lib/logger';
+import { useAuth } from '@/lib/auth';
 
 export default function APIKeysPage() {
     const { user, getAccessToken, redirectToLogin, loading } = useAuth();
@@ -324,7 +325,7 @@ export default function APIKeysPage() {
                 <div className="max-w-6xl mx-auto">
                     <div className="mb-8">
                         <h1 className="text-3xl font-bold mb-2">Developer Portal</h1>
-                        <p className="text-muted-foreground">Manage your API keys to access Dograh services programmatically</p>
+                        <p className="text-muted-foreground">Manage your API keys to access {BRAND.name} services programmatically</p>
                     </div>
 
                     {error && (
@@ -441,14 +442,17 @@ export default function APIKeysPage() {
                         </CardContent>
                     </Card>
 
-                    {/* Dograh Service Keys Section */}
+                    {/* {BRAND.name} Service Keys Section */}
                     <Card className="mb-6">
                         <CardHeader>
                             <div className="flex justify-between items-center">
                                 <div>
-                                    <CardTitle>Dograh Service Keys</CardTitle>
+                                    <CardTitle>{BRAND.name} Service Keys</CardTitle>
                                     <CardDescription>
-                                        Manage service keys for accessing Dograh AI services (LLM, TTS, STT)
+                                        Manage service keys for accessing {BRAND.name} AI services (LLM, TTS, STT)
+                                        <p className="mt-2 text-xs italic text-amber-400">
+                                            To generate additional service keys, Sign up on {BRAND.website.replace(/^https?:\/\//, '')}
+                                        </p>
                                     </CardDescription>
                                 </div>
                                 <div className="flex gap-2">
@@ -646,18 +650,21 @@ export default function APIKeysPage() {
                     <DialogHeader>
                         <DialogTitle>Create New Service Key</DialogTitle>
                         <DialogDescription>
-                            Create a service key to access Dograh AI services (LLM, TTS, STT)
+                            Create a service key to access {BRAND.name} AI services (LLM, TTS, STT)
                         </DialogDescription>
                     </DialogHeader>
-                    <div className="grid gap-4 py-4">
-                        <div className="grid gap-2">
-                            <Label htmlFor="service-name">Service Key Name</Label>
+                    <div className="space-y-4 py-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="service-key-name">Key Name</Label>
                             <Input
-                                id="service-name"
-                                value={newServiceKeyName}
-                                onChange={(e) => setNewServiceKeyName(e.target.value)}
-                                placeholder="e.g., Production AI Services, Development LLM Access"
+                                id="service-key-name"
+                                value={newKeyName}
+                                onChange={(e) => setNewKeyName(e.target.value)}
+                                placeholder="e.g., Production Service Key"
                             />
+                        </div>
+                        <div className="text-sm text-muted-foreground bg-muted p-3 rounded-md">
+                            <p><strong>Note:</strong> This key provides access to {BRAND.name} AI services including LLM, Text-to-Speech, and Speech-to-Text.</p>
                         </div>
                     </div>
                     <DialogFooter>

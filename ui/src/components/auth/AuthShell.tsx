@@ -9,6 +9,7 @@
 
 import type { ReactNode } from "react";
 
+import { BRAND } from "@/constants/brand";
 import { BrandLogo } from "@/components/BrandLogo";
 
 const HIGHLIGHTS = [
@@ -27,7 +28,7 @@ export function AuthShell({
   return (
     <div className="grid min-h-screen w-full bg-background lg:grid-cols-[55%_45%]">
       {/* Form column (LEFT) — scrolls and stays centered so tall forms never
-          clip. Carries the giant faded "dograh" imprint along its bottom. */}
+          clip. Carries the giant faded imprint along its bottom. */}
       <main className="auth-imprint flex min-h-screen flex-col overflow-y-auto">
         <div className="flex min-h-full items-center justify-center p-6 sm:p-10">
           <div className="w-full max-w-md space-y-6 rounded-2xl border border-border/60 bg-card p-6 shadow-lg sm:p-8">
@@ -76,7 +77,7 @@ export function AuthShell({
             Need on-prem, data residency &amp; a data perimeter?
           </h2>
           <p className="text-sm text-zinc-400">
-            We deploy Techfree inside your environment for regulated and
+            We deploy {BRAND.name} inside your environment for regulated and
             high-scale teams.
           </p>
           {enterpriseSlot}

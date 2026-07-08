@@ -107,6 +107,44 @@ class CampaignClient(BaseDBClient):
             result = await session.execute(query)
             return result.scalar_one_or_none()
 
+    async def get_campaign_analytics(
+        self,
+        campaign_id: int,
+        organization_id: int,
+    ) -> dict:
+        """Get analytics based on extracted variables (gathered_context) for all calls in a campaign."""
+        async with self.async_session() as session:
+            # Query the gathered_context for all workflow runs of this campaign
+            query = (
+                select(WorkflowRunModel.gathered_context)
+                .join(CampaignModel)
+                .where(CampaignModel.id == campaign_id)
+                .where(CampaignModel.organization_id == organization_id)
+            )
+            result = await session.execute(query)
+            contexts = result.scalars().all()
+            
+            analytics = {}
+            total_calls = len(contexts)
+            for context in contexts:
+                if not isinstance(context, dict):
+                    continue
+                for key, value in context.items():
+                    if isinstance(value, str):
+                        if key not in analytics:
+                            analytics[key] = {}
+                        analytics[key][value] = analytics[key].get(value, 0) + 1
+                    elif isinstance(value, bool):
+                        if key not in analytics:
+                            analytics[key] = {"true": 0, "false": 0}
+                        str_val = "true" if value else "false"
+                        analytics[key][str_val] += 1
+                        
+            return {
+                "total_calls": total_calls,
+                "analytics_breakdown": analytics
+            }
+
     async def update_campaign_state(
         self,
         campaign_id: int,

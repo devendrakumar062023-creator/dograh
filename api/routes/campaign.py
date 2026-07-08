@@ -149,6 +149,12 @@ class CircuitBreakerConfigResponse(BaseModel):
     min_calls_in_window: int = 5
 
 
+class CampaignAnalyticsResponse(BaseModel):
+    total_calls: int
+    analytics_breakdown: Dict[str, Dict[str, int]]
+
+
+
 class CreateCampaignRequest(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
     workflow_id: int
@@ -524,6 +530,21 @@ async def get_campaign(
         executed,
         total,
         telephony_configuration_name=cfg_name,
+    )
+
+
+@router.get("/{campaign_id}/analytics")
+async def get_campaign_analytics(
+    campaign_id: int,
+    user: UserModel = Depends(get_user),
+) -> CampaignAnalyticsResponse:
+    """Get analytics breakdown for a campaign based on extracted variables"""
+    analytics = await db_client.campaign_client.get_campaign_analytics(
+        campaign_id, user.selected_organization_id
+    )
+    return CampaignAnalyticsResponse(
+        total_calls=analytics["total_calls"],
+        analytics_breakdown=analytics["analytics_breakdown"],
     )
 
 

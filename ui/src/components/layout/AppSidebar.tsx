@@ -17,6 +17,7 @@ import {
   type LucideIcon,
   Megaphone,
   Phone,
+  PieChart,
   Settings,
   Shield,
   TrendingUp,
@@ -142,6 +143,11 @@ const NAV_SECTIONS: SidebarNavSection[] = [
         title: "Agent Runs",
         url: "/usage",
         icon: TrendingUp,
+      },
+      {
+        title: "Analytics",
+        url: "/analytics",
+        icon: PieChart,
       },
       {
         title: "Billing",
