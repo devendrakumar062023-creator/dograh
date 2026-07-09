@@ -53,6 +53,9 @@ COMPOSE_PROJECT_NAME=techfree
 ENVEOF
 
     echo "Building and starting new containers for API and UI..."
+    # Force remove any conflicting containers to prevent deployment failures
+    docker rm -f techfree-api-1 techfree-ui-1 2>/dev/null || true
+    
     # This will ONLY recreate api and ui, leaving your database, redis, and Traefik alone!
     docker compose -f docker-compose.prod.yaml up -d --build api ui
 EOF
