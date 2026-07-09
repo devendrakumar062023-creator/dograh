@@ -516,7 +516,7 @@ export default function APIKeysPage() {
                                         >
                                             <div className="flex-1">
                                                 <div className="flex items-center gap-2 mb-1">
-                                                    <span className="font-medium">{key.name}</span>
+                                                    <span className="font-medium">{key.name.replace('Dograh', 'TechFree')}</span>
                                                     {key.archived_at ? (
                                                         <Badge variant="secondary">Archived</Badge>
                                                     ) : key.is_active ? (
@@ -706,7 +706,7 @@ export default function APIKeysPage() {
                             </div>
                             <div className="p-4 bg-blue-500/10 border border-blue-500/20 rounded-lg">
                                 <p className="text-sm text-blue-600 dark:text-blue-500">
-                                    This key provides access to Dograh AI services including LLM, Text-to-Speech, and Speech-to-Text.
+                                    This key provides access to TechFree AI services including LLM, Text-to-Speech, and Speech-to-Text.
                                     {createdServiceKey.expires_at && (
                                         <span className="block mt-1">
                                             Expires on: {formatDate(createdServiceKey.expires_at)}

@@ -146,18 +146,13 @@ const NAV_SECTIONS: SidebarNavSection[] = [
       },
       {
         title: "Analytics",
-        url: "/analytics",
+        url: "/reports",
         icon: PieChart,
       },
       {
         title: "Billing",
         url: "/billing",
         icon: CircleDollarSign,
-      },
-      {
-        title: "Reports",
-        url: "/reports",
-        icon: FileText,
       }
     ],
   },
