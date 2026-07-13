@@ -2,16 +2,15 @@
 
 import Link from 'next/link';
 
-import { GitHubStarBadge } from '@/components/layout/GitHubStarBadge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useBrand } from '@/hooks/useBrand';
 import { useAuth } from '@/lib/auth';
-
-import { BRAND } from '@/constants/brand';
 
 export default function OverviewPage() {
     const { user, provider } = useAuth();
     const isOSSMode = provider !== 'stack';
+    const brand = useBrand();
 
     return (
         <div className="container mx-auto px-4 py-8">
@@ -21,7 +20,7 @@ export default function OverviewPage() {
                     <CardHeader>
                         <CardTitle className="text-3xl">
                             {isOSSMode ? (
-                                `Welcome to ${BRAND.name}`
+                                `Welcome to ${brand.name}`
                             ) : (
                                 `Welcome${user?.displayName ? `, ${user.displayName.split(' ')[0]}` : ''}!`
                             )}
@@ -29,7 +28,7 @@ export default function OverviewPage() {
                         <CardDescription className="text-lg mt-2">
                             {isOSSMode ? (
                                 <>
-                                    {BRAND.name} is an open source voice AI platform.
+                                    {brand.name} is an open source voice AI platform.
                                 </>
                             ) : (
                                 "Get started with building voice AI workflows"
@@ -78,14 +77,14 @@ export default function OverviewPage() {
                     <CardHeader>
                         <CardTitle>Resources</CardTitle>
                         <CardDescription>
-                            Get help and learn more about {BRAND.name}
+                            Get help and learn more about {brand.name}
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
                         <div className="flex flex-wrap gap-4">
                             <Button asChild variant="outline">
                                 <a
-                                    href={BRAND.docsUrl}
+                                    href={brand.docsUrl}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                 >

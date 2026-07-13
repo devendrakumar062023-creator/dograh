@@ -1,5 +1,5 @@
+import { useBrand } from "@/hooks/useBrand";
 import { cn } from "@/lib/utils";
-import { BRAND } from "@/constants/brand";
 
 // Reusable brand wordmark. Theme-aware by default.
 // Pass `inverse` to force the light logo on an always-dark surface.
@@ -13,7 +13,9 @@ export function BrandLogo({
   inverse?: boolean;
   mark?: boolean;
 }) {
+  const brand = useBrand();
+
   return (
-    <img src="/techfree-logo.png" alt={BRAND.name} className={cn("w-auto select-none", className)} />
+    <img src={brand.logoPath} alt={brand.name} className={cn("w-auto select-none", className)} />
   );
 }

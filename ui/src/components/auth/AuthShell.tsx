@@ -9,7 +9,6 @@
 
 import type { ReactNode } from "react";
 
-import { BRAND } from "@/constants/brand";
 import { BrandLogo } from "@/components/BrandLogo";
 
 export function AuthShell({

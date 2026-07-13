@@ -27,12 +27,15 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-import { BRAND } from "@/constants/brand";
+import { getServerBrand } from "@/lib/serverBrand";
 
-export const metadata: Metadata = {
-  title: BRAND.name,
-  description: "Open Source Voice Assistant Workflow Builder",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const brand = await getServerBrand();
+  return {
+    title: brand.name,
+    description: "Open Source Voice Assistant Workflow Builder",
+  };
+}
 
 export default function RootLayout({
   children

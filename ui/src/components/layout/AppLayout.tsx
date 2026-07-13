@@ -9,15 +9,16 @@ import React, { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider, useSidebar } from "@/components/ui/sidebar";
 import { PostHogEvent } from "@/constants/posthog-events";
-import { BRAND } from "@/constants/brand";
 import { useAppConfig } from "@/context/AppConfigContext";
 import { LeadFormsProvider } from "@/context/LeadFormsContext";
+import { useBrand } from "@/hooks/useBrand";
 
 import { AppSidebar } from "./AppSidebar";
 
 
 function AppHeader() {
   const { toggleSidebar } = useSidebar();
+  const brand = useBrand();
 
   return (
     <header className="sticky top-0 z-50 flex items-center justify-between border-b border-border/60 bg-background/70 px-4 py-2 backdrop-blur-md supports-[backdrop-filter]:bg-background/55">
@@ -25,13 +26,13 @@ function AppHeader() {
         <Button variant="ghost" size="icon" onClick={toggleSidebar} aria-label="Open menu" className="md:hidden">
           <Menu className="h-5 w-5" />
         </Button>
-        <Link href="/" className="text-lg font-bold md:hidden">{BRAND.name}</Link>
+        <Link href="/" className="text-lg font-bold md:hidden">{brand.name}</Link>
       </div>
       <div className="flex items-center gap-3">
-        {BRAND.communityUrl && (
+        {brand.communityUrl && (
           <Button variant="ghost" size="sm" asChild>
             <a
-              href={BRAND.communityUrl}
+              href={brand.communityUrl}
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => posthog.capture(PostHogEvent.SLACK_COMMUNITY_CLICKED, { source: "app_header" })}

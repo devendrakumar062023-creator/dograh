@@ -1,8 +1,19 @@
 "use client";
 
-import { AlertCircle, ChevronLeft, ChevronRight, Lock, Unlock, CreditCard } from "lucide-react";
+import { ChevronLeft, ChevronRight, CreditCard,Lock, Unlock } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import {
     Table,
     TableBody,
@@ -11,16 +22,6 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { useAuth } from "@/lib/auth";
 
 export default function SuperadminUsersPage() {
@@ -31,18 +32,18 @@ export default function SuperadminUsersPage() {
     const [totalPages, setTotalPages] = useState(1);
     const [totalCount, setTotalCount] = useState(0);
     const { getAccessToken, loading: authLoading, isAuthenticated } = useAuth();
-    
+
     const [billingModalOpen, setBillingModalOpen] = useState(false);
     const [selectedUser, setSelectedUser] = useState<any>(null);
     const [billingLoading, setBillingLoading] = useState(false);
     const [billingData, setBillingData] = useState<any>(null);
     const [topupAmount, setTopupAmount] = useState<number | "">("");
     const [isToppingUp, setIsToppingUp] = useState(false);
-    
+
     // New states for platform charge and dates
     const [platformCharge, setPlatformCharge] = useState<number | "">("");
     const [isSavingPlatformCharge, setIsSavingPlatformCharge] = useState(false);
-    
+
     const [planExpiryDate, setPlanExpiryDate] = useState<string>("");
     const [planRenewDate, setPlanRenewDate] = useState<string>("");
     const [isSavingDates, setIsSavingDates] = useState(false);
@@ -59,14 +60,14 @@ export default function SuperadminUsersPage() {
             if (search) {
                 url.searchParams.set("search", search);
             }
-            
+
             const response = await fetch(url.toString(), {
                 headers: {
                     "Authorization": `Bearer ${token}`
                 }
             });
             if (!response.ok) throw new Error("Failed to fetch users");
-            
+
             const data = await response.json();
             setUsers(data.users);
             setTotalPages(data.total_pages);
@@ -93,25 +94,25 @@ export default function SuperadminUsersPage() {
                     "Authorization": `Bearer ${token}`
                 }
             });
-            
+
             if (!response.ok) {
                 const err = await response.json();
                 throw new Error(err.detail || `Failed to ${action} user`);
             }
-            
+
             toast.success(`User successfully ${action}ed`);
             fetchUsers();
         } catch (err: any) {
             toast.error(err.message);
         }
     };
-    
+
     const openBilling = async (user: any) => {
         setSelectedUser(user);
         setBillingModalOpen(true);
         setBillingLoading(true);
         setBillingData(null);
-        
+
         try {
             const token = await getAccessToken();
             const response = await fetch(`/api/v1/superuser/users/${user.id}/billing`, {
@@ -122,7 +123,7 @@ export default function SuperadminUsersPage() {
             if (!response.ok) throw new Error("Failed to load billing");
             const data = await response.json();
             setBillingData(data);
-            
+
             // Populate fields
             setPlatformCharge(data.platform_charge_per_call_credits || 0);
             if (data.plan_expiry_date) {
@@ -135,7 +136,7 @@ export default function SuperadminUsersPage() {
             } else {
                 setPlanRenewDate("");
             }
-            
+
         } catch (err) {
             console.error(err);
             toast.error("Failed to load billing details");
@@ -144,7 +145,7 @@ export default function SuperadminUsersPage() {
             setBillingLoading(false);
         }
     };
-    
+
     const handleTopup = async () => {
         if (!selectedUser || !topupAmount || topupAmount <= 0) return;
         setIsToppingUp(true);
@@ -172,7 +173,7 @@ export default function SuperadminUsersPage() {
             setIsToppingUp(false);
         }
     };
-    
+
     const handleSavePlatformCharge = async () => {
         if (!selectedUser || platformCharge === "") return;
         setIsSavingPlatformCharge(true);
@@ -207,7 +208,7 @@ export default function SuperadminUsersPage() {
                     "Authorization": `Bearer ${token}`,
                     "Content-Type": "application/json"
                 },
-                body: JSON.stringify({ 
+                body: JSON.stringify({
                     plan_expiry_date: planExpiryDate ? new Date(planExpiryDate).toISOString() : null,
                     plan_renew_date: planRenewDate ? new Date(planRenewDate).toISOString() : null,
                 })
@@ -227,8 +228,8 @@ export default function SuperadminUsersPage() {
             <div className="flex justify-between items-center">
                 <h1 className="text-3xl font-bold">User Management</h1>
                 <div className="flex items-center gap-2">
-                    <Input 
-                        placeholder="Search by email or provider ID" 
+                    <Input
+                        placeholder="Search by email or provider ID"
                         value={search}
                         onChange={(e) => {
                             setSearch(e.target.value);
@@ -283,8 +284,8 @@ export default function SuperadminUsersPage() {
                                             <CreditCard className="h-4 w-4 mr-1" />
                                             Billing
                                         </Button>
-                                        <Button 
-                                            variant={u.is_locked ? "default" : "destructive"} 
+                                        <Button
+                                            variant={u.is_locked ? "default" : "destructive"}
                                             size="sm"
                                             onClick={() => toggleLock(u.id, u.is_locked)}
                                         >
@@ -301,7 +302,7 @@ export default function SuperadminUsersPage() {
                     </TableBody>
                 </Table>
             </div>
-            
+
             {totalPages > 1 && (
                 <div className="flex justify-between items-center">
                     <p className="text-sm text-muted-foreground">
@@ -327,7 +328,7 @@ export default function SuperadminUsersPage() {
                     </div>
                 </div>
             )}
-            
+
             <Dialog open={billingModalOpen} onOpenChange={setBillingModalOpen}>
                 <DialogContent>
                     <DialogHeader>
@@ -358,7 +359,7 @@ export default function SuperadminUsersPage() {
                                     1 credit = 1 cent. Billing usage is fetched from MPS.
                                 </p>
                             </div>
-                            
+
                             <div className="space-y-4 pt-4 border-t">
                                 <h3 className="font-medium text-sm text-muted-foreground uppercase tracking-wider">Manual Top-Up</h3>
                                 <div className="flex items-center space-x-2">
@@ -369,8 +370,8 @@ export default function SuperadminUsersPage() {
                                         onChange={(e) => setTopupAmount(e.target.value ? Number(e.target.value) : "")}
                                         disabled={isToppingUp}
                                     />
-                                    <Button 
-                                        onClick={handleTopup} 
+                                    <Button
+                                        onClick={handleTopup}
                                         disabled={isToppingUp || !topupAmount || topupAmount <= 0}
                                     >
                                         {isToppingUp ? "Granting..." : "Grant Credits"}
@@ -380,7 +381,7 @@ export default function SuperadminUsersPage() {
 
                             <div className="space-y-4 pt-4 border-t">
                                 <h3 className="font-medium text-sm text-muted-foreground uppercase tracking-wider">Platform & Plan Settings</h3>
-                                
+
                                 <div className="space-y-2">
                                     <label className="text-sm font-medium">Platform Charge (Per Minute)</label>
                                     <div className="flex items-center space-x-2">
@@ -391,9 +392,9 @@ export default function SuperadminUsersPage() {
                                             onChange={(e) => setPlatformCharge(e.target.value ? Number(e.target.value) : "")}
                                             disabled={isSavingPlatformCharge}
                                         />
-                                        <Button 
+                                        <Button
                                             variant="secondary"
-                                            onClick={handleSavePlatformCharge} 
+                                            onClick={handleSavePlatformCharge}
                                             disabled={isSavingPlatformCharge || platformCharge === ""}
                                         >
                                             {isSavingPlatformCharge ? "Saving..." : "Save Charge"}
@@ -424,10 +425,10 @@ export default function SuperadminUsersPage() {
                                             />
                                         </div>
                                     </div>
-                                    <Button 
+                                    <Button
                                         className="w-full mt-2"
                                         variant="secondary"
-                                        onClick={handleSavePlanDates} 
+                                        onClick={handleSavePlanDates}
                                         disabled={isSavingDates}
                                     >
                                         {isSavingDates ? "Saving Dates..." : "Save Dates"}

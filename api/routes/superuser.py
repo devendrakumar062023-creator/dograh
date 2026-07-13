@@ -3,12 +3,18 @@ from datetime import datetime
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+import uuid
+import re
 
 from api.db import db_client
 from api.db.models import UserModel
 from api.services.auth.depends import get_superuser
 from api.services.auth.stack_auth import stackauth
+from api.services.storage import storage_fs
+import logging
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/superuser", tags=["superuser"])
 
@@ -83,6 +89,18 @@ class UpdatePlatformChargeRequest(BaseModel):
 class UpdatePlanDatesRequest(BaseModel):
     plan_expiry_date: Optional[datetime] = None
     plan_renew_date: Optional[datetime] = None
+
+
+class PresignedLogoUploadRequest(BaseModel):
+    file_name: str = Field(..., description="Image filename")
+    file_size: int = Field(..., gt=0, le=5_242_880, description="File size in bytes (max 5MB)")
+    content_type: str = Field(default="image/png", description="File content type")
+
+
+class PresignedLogoUploadResponse(BaseModel):
+    upload_url: str
+    file_key: str
+    expires_in: int
 
 
 @router.post("/impersonate")
@@ -338,3 +356,103 @@ async def update_plan_dates(
         await session.commit()
         
     return {"status": "success"}
+
+from api.schemas.whitelabel import WhitelabelConfigResponse, WhitelabelConfigCreate, WhitelabelConfigUpdate
+from api.db.models import WhitelabelConfigModel
+from sqlalchemy.future import select
+
+@router.get("/whitelabel", response_model=List[WhitelabelConfigResponse])
+async def get_all_whitelabel_configs(user: UserModel = Depends(get_superuser)):
+    """List all whitelabel configurations."""
+    from api.db.database import async_session_maker
+    async with async_session_maker() as session:
+        result = await session.execute(select(WhitelabelConfigModel))
+        configs = result.scalars().all()
+        return configs
+
+@router.post("/whitelabel", response_model=WhitelabelConfigResponse)
+async def create_whitelabel_config(
+    request: WhitelabelConfigCreate,
+    user: UserModel = Depends(get_superuser)
+):
+    """Create a new whitelabel configuration."""
+    from api.db.database import async_session_maker
+    async with async_session_maker() as session:
+        existing = await session.execute(select(WhitelabelConfigModel).filter_by(domain=request.domain))
+        if existing.scalar_one_or_none():
+            raise HTTPException(status_code=400, detail="Domain already exists")
+            
+        new_config = WhitelabelConfigModel(**request.model_dump())
+        session.add(new_config)
+        await session.commit()
+        await session.refresh(new_config)
+        return new_config
+
+@router.put("/whitelabel/{domain}", response_model=WhitelabelConfigResponse)
+async def update_whitelabel_config(
+    domain: str,
+    request: WhitelabelConfigUpdate,
+    user: UserModel = Depends(get_superuser)
+):
+    """Update a whitelabel configuration."""
+    from api.db.database import async_session_maker
+    async with async_session_maker() as session:
+        result = await session.execute(select(WhitelabelConfigModel).filter_by(domain=domain))
+        config = result.scalar_one_or_none()
+        if not config:
+            raise HTTPException(status_code=404, detail="Configuration not found")
+            
+        update_data = request.model_dump(exclude_unset=True)
+        for key, value in update_data.items():
+            setattr(config, key, value)
+            
+        await session.commit()
+        await session.refresh(config)
+        return config
+
+@router.delete("/whitelabel/{domain}")
+async def delete_whitelabel_config(
+    domain: str,
+    user: UserModel = Depends(get_superuser)
+):
+    """Delete a whitelabel configuration."""
+    from api.db.database import async_session_maker
+    async with async_session_maker() as session:
+        result = await session.execute(select(WhitelabelConfigModel).filter_by(domain=domain))
+        config = result.scalar_one_or_none()
+        if not config:
+            raise HTTPException(status_code=404, detail="Configuration not found")
+            
+        await session.delete(config)
+        await session.commit()
+        return {"status": "success"}
+
+@router.post("/whitelabel/presigned-logo-url", response_model=PresignedLogoUploadResponse)
+async def get_presigned_logo_upload_url(
+    request: PresignedLogoUploadRequest,
+    user: UserModel = Depends(get_superuser)
+):
+    """Generate a presigned PUT URL for direct image upload to S3/MinIO for whitelabel logos."""
+    sanitized_name = re.sub(r"[^a-zA-Z0-9._-]", "_", request.file_name)
+    file_key = f"whitelabel/assets/{uuid.uuid4()}_{sanitized_name}"
+
+    try:
+        upload_url = await storage_fs.aget_presigned_put_url(
+            file_path=file_key,
+            expiration=900,
+            content_type=request.content_type,
+            max_size=request.file_size,
+        )
+
+        if not upload_url:
+            raise HTTPException(status_code=500, detail="Failed to generate presigned upload URL")
+
+        return PresignedLogoUploadResponse(
+            upload_url=upload_url,
+            file_key=file_key,
+            expires_in=900,
+        )
+
+    except Exception as exc:
+        logger.error(f"Error generating presigned upload URL for whitelabel logo: {exc}")
+        raise HTTPException(status_code=500, detail="Failed to generate presigned upload URL")

@@ -201,6 +201,25 @@ class APIKeyModel(Base):
     )
 
 
+class WhitelabelConfigModel(Base):
+    __tablename__ = "whitelabel_configs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    domain = Column(String, unique=True, index=True, nullable=False)
+    application_name = Column(String, nullable=False, default="TechFree")
+    logo_url = Column(String, nullable=True)
+    favicon_url = Column(String, nullable=True)
+    sidebar_preference = Column(String, nullable=False, default="both")
+    color_theme = Column(String, nullable=False, default="default")
+    
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    updated_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
+    )
+
+
 class OrganizationConfigurationModel(Base):
     __tablename__ = "organization_configurations"
 

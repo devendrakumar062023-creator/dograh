@@ -11,8 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { PostHogEvent } from "@/constants/posthog-events";
-import { BRAND } from "@/constants/brand";
 import { useLeadForms } from "@/context/LeadFormsContext";
+import { useBrand } from "@/hooks/useBrand";
 import { useAuth } from "@/lib/auth";
 
 export function DograhCreditsCard() {
@@ -20,6 +20,7 @@ export function DograhCreditsCard() {
   const { openHireExpert, openEnterprise } = useLeadForms();
   const [mpsCredits, setMpsCredits] = useState<MpsCreditsResponse | null>(null);
   const [isLoadingCredits, setIsLoadingCredits] = useState(true);
+  const brand = useBrand();
 
   const fetchMpsCredits = useCallback(async () => {
     if (!auth.isAuthenticated) return;
@@ -48,9 +49,9 @@ export function DograhCreditsCard() {
   return (
     <Card className="mb-6">
       <CardHeader>
-        <CardTitle>{BRAND.name} Model Credits</CardTitle>
+        <CardTitle>{brand.name} Model Credits</CardTitle>
         <CardDescription>
-          These track usage of {BRAND.name} models using {BRAND.name} Service Keys.
+          These track usage of {brand.name} models using {brand.name} Service Keys.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -84,7 +85,7 @@ export function DograhCreditsCard() {
           </div>
         ) : (
           <p className="text-muted-foreground">
-            No {BRAND.name} service keys configured. Set up a service key in your model configuration to see usage.
+            No {brand.name} service keys configured. Set up a service key in your model configuration to see usage.
           </p>
         )}
 

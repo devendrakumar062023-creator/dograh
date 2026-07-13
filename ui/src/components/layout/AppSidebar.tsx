@@ -10,7 +10,6 @@ import {
   ChevronRight,
   CircleDollarSign,
   Database,
-  FileText,
   Home,
   Key,
   LogOut,
@@ -21,9 +20,7 @@ import {
   Settings,
   Shield,
   TrendingUp,
-  UserRound,
   Users,
-  Volume2,
   Workflow,
   Wrench,
 } from "lucide-react";
@@ -31,8 +28,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import React, { useRef } from "react";
 
-import { BrandLogo } from "@/components/BrandLogo";
-import { BRAND } from "@/constants/brand";
 import ThemeToggle from "@/components/ThemeSwitcher";
 import { Button } from "@/components/ui/button";
 import {
@@ -58,6 +53,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { BRAND } from "@/constants/brand";
 import { useAppConfig } from "@/context/AppConfigContext";
 import { useLeadForms } from "@/context/LeadFormsContext";
 import { useTelephonyConfigWarnings } from "@/context/TelephonyConfigWarningsContext";
@@ -186,7 +182,7 @@ export function AppSidebar() {
   const { state, isMobile, setOpenMobile } = useSidebar();
   const { provider, getSelectedTeam, logout, user, getAccessToken, loading, isAuthenticated } = useAuth();
   const { config } = useAppConfig();
-  
+
   const [isSuperadmin, setIsSuperadmin] = React.useState(false);
   React.useEffect(() => {
     // Check if the user is a superadmin using the SDK
